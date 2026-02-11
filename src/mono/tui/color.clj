@@ -35,7 +35,17 @@
    :br-cyan    "96m"
    :br-white   "97m"})
 
-(def all-ansi (merge styles colors bright-colors))
+(def bg-colors
+  {:bg-black   "40m"
+   :bg-red     "41m"
+   :bg-green   "42m"
+   :bg-yellow  "43m"
+   :bg-blue    "44m"
+   :bg-magenta "45m"
+   :bg-cyan    "46m"
+   :bg-white   "47m"})
+
+(def all-ansi (merge styles colors bright-colors bg-colors))
 
 (defn get-ansi [k]
   (when-let [code (get all-ansi k)]

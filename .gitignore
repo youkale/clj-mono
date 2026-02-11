@@ -16,3 +16,4 @@ app.pid
 .clj-kondo
 .lsp
 .cpcache
+.mono

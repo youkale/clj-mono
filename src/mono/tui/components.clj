@@ -1,8 +1,8 @@
 (ns mono.tui.components
-  (:require [mono.tui.protocols :refer [TUIComponent]]
-            [mono.tui.markdown :as md]
+  (:require [clojure.string :as str]
             [mono.tui.color :as color]
-            [clojure.string :as str]))
+            [mono.tui.markdown :as md]
+            [mono.tui.protocols :refer [TUIComponent]]))
 
 (defrecord TextComponent [text style]
   TUIComponent

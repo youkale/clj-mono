@@ -1,6 +1,6 @@
 (ns mono.tui.core
-  (:require [mono.tui.terminal :as term]
-            [mono.tui.protocols :as proto]))
+  (:require [mono.tui.protocols :as proto]
+            [mono.tui.terminal :as term]))
 
 (defonce tui-state (atom {:components []
                           :last-rendered-lines 0}))

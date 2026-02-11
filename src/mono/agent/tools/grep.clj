@@ -8,15 +8,13 @@
                context (conj (str "-C " context))
                glob (conj (str "-g '" glob "'"))
                true (conj (str "'" pattern "'"))
-               path (conj path))]
+               true (conj (or path ".")))]
     (str/join " " args)))
 
 (defn execute
-  [tool-id args]
+  [tool-id args & [options]]
   (let [command (build-rg-command args)
-        result (bash/execute tool-id {:command command})]
-    ;; We wrap bash/execute result but can post-process if needed
-    ;; to match the specific output format.
+        result (bash/execute tool-id {:command command} options)]
     result))
 
 (def tool-definition

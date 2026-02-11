@@ -1,12 +1,12 @@
 (ns mono.ai.api-registry
-  (:require [mono.ai.providers.anthropic :as anthropic]
-            [mono.ai.providers.openai :as openai]
+  (:require [clojure.tools.logging :as log]
+            [mono.ai.providers.anthropic :as anthropic]
             [mono.ai.providers.google :as google]
-            [mono.logger :as log]))
+            [mono.ai.providers.openai :as openai]))
 
-(defn get-provider [model api-key]
-  (case (:api model)
-    :anthropic-messages (anthropic/make-provider api-key)
-    :openai-chat (openai/make-provider api-key)
-    :gemini-chat (google/make-provider api-key)
-    (log/error "Unknown API type:" (:api model))))
+(defn get-provider [{:keys [api-kind api-key base-url]}]
+  (case api-kind
+    :anthropic-messages (anthropic/make-provider api-key base-url)
+    :openai-chat (openai/make-provider api-key base-url)
+    :gemini-chat (google/make-provider api-key base-url)
+    (log/error "Unknown API type: " api-kind)))

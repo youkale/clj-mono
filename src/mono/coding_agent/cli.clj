@@ -1,29 +1,40 @@
 (ns mono.coding-agent.cli
-  (:require [clojure.tools.cli :refer [parse-opts]]
-            [clojure.string :as str]))
+  (:require [babashka.cli :as cli]
+            [clojure.string :as str]
+            [mono.config :as config]))
 
-(def cli-options
-  [["-m" "--model MODEL" "Model ID to use"
-    :default "anthropic/claude-3-5-sonnet-20240620"]
-   ["-p" "--provider PROVIDER" "Provider to use"
-    :default "anthropic"]
-   ["-v" "--version" "Print version and exit"]
-   ["-h" "--help" "Show help"]])
+(def cli-spec
+  {:model    {:desc  "Model ID (e.g. anthropic/claude-3-5-sonnet-20240620)"
+              :alias :m}
+   :provider {:desc  "Provider ID (anthropic, openai, google, openrouter)"
+              :alias :p}
+   :tier     {:desc     "Model tier: flash, default, thinking"
+              :alias    :t
+              :validate {:pred   #(contains? #{"flash" "default" "thinking"} %)
+                         :ex-msg "Must be flash, default, or thinking"}}
+   :version  {:desc   "Print version and exit"
+              :alias  :v
+              :coerce :boolean}
+   :help     {:desc   "Show help"
+              :alias  :h
+              :coerce :boolean}})
 
-(defn usage [options-summary]
+(defn usage []
   (->> ["Clojure Coding Agent"
         ""
         "Usage: clj-mono [options] [prompt]"
         ""
         "Options:"
-        options-summary
+        (cli/format-opts {:spec cli-spec})
         ""]
        (str/join "\n")))
 
 (defn parse-args [args]
-  (let [{:keys [options arguments errors summary]} (parse-opts args cli-options)]
-    (cond
-      (:help options) {:exit-message (usage summary) :ok? true}
-      (:version options) {:exit-message "clj-mono 0.1.0" :ok? true}
-      errors {:exit-message (str/join "\n" errors)}
-      :else {:options options :arguments arguments})))
+  (try
+    (let [{:keys [opts args]} (cli/parse-args args {:spec cli-spec})]
+      (cond
+        (:help opts)    {:exit-message (usage) :ok? true}
+        (:version opts) {:exit-message (str "clj-mono " config/version) :ok? true}
+        :else           {:options opts :arguments args}))
+    (catch Exception e
+      {:exit-message (ex-message e)})))

@@ -1,8 +1,8 @@
 (ns mono.agent.tools.bash
-  (:require [clojure.java.io :as io]
+  (:require [babashka.process :as p]
+            [clojure.java.io :as io]
             [clojure.string :as str]
-            [mono.logger :as log])
-  (:import [java.util.concurrent TimeUnit]))
+            [clojure.tools.logging :as log]))
 
 (def MAX-LINES 500)
 (def MAX-BYTES (* 30 1024))
@@ -19,42 +19,64 @@
       {:content result
        :truncated false})))
 
+(defn- stream-to-atom! [stream output-atom on-chunk]
+  (with-open [reader (io/reader stream)]
+    (let [buffer (char-array 1024)
+          chunks (take-while some?
+                             (repeatedly (fn []
+                                           (let [n (.read reader buffer)]
+                                             (when (pos? n)
+                                               (String. buffer 0 n))))))]
+      (run! (fn [chunk]
+              (swap! output-atom str chunk)
+              (when on-chunk (on-chunk chunk)))
+            chunks))))
+
 (defn execute
-  [tool-id {:keys [command timeout]}]
-  (let [pb (ProcessBuilder. ["/bin/bash" "-c" command])
-        ;; Using current directory as default.
-        ;; In a real app, this should be configurable.
-        _ (.directory pb (io/file (System/getProperty "user.dir")))
-        process (.start pb)
-        stdout (.getInputStream process)
-        stderr (.getErrorStream process)
-        exit-code-atom (atom nil)]
+  [tool-id {:keys [command timeout] :as args} & [options]]
+  (when (nil? command)
+    (log/error "Bash tool received nil command. Arguments:" (pr-str args)))
+  (cond
+    (str/blank? command)
+    {:content [{:type :text :text "Error: No command provided"}]
+     :is-error true}
 
-    (try
-      (let [completed (if (and timeout (> timeout 0))
-                        (.waitFor process timeout TimeUnit/SECONDS)
-                        (do (.waitFor process) true))]
-
-        (if completed
-          (let [out-str (slurp stdout)
-                err-str (slurp stderr)
-                combined (str out-str err-str)
-                exit-code (.exitValue process)
-                {:keys [content truncated]} (truncate-tail combined)]
-            (if (zero? exit-code)
-              {:content [{:type :text :text content}]
-               :details {:exit-code exit-code :truncated truncated}
-               :is-error false}
-              {:content [{:type :text :text (str content "\n\nCommand exited with code " exit-code)}]
-               :is-error true}))
-          (do
-            (.destroyForcibly process)
-            {:content [{:type :text :text (str "Command timed out after " timeout " seconds")}]
-             :is-error true})))
-      (catch Exception e
-        (log/error "Bash execution error:" (ex-message e))
-        {:content [{:type :text :text (str "Error: " (ex-message e))}]
-         :is-error true}))))
+    :else
+    (let [on-event (:on-event options)
+          output-atom (atom "")
+          on-chunk (fn [chunk]
+                     (when on-event
+                       (on-event {:type :tool-output
+                                  :tool-id tool-id
+                                  :delta chunk})))]
+      (try
+        (let [proc (p/process ["/bin/bash" "-c" command]
+                              {:dir (System/getProperty "user.dir")
+                               :err :out})
+              f (future (stream-to-atom! (:out proc) output-atom on-chunk))
+              res (if (and timeout (> timeout 0))
+                    (deref proc (* timeout 1000) :timeout)
+                    @proc)]
+          (if (= res :timeout)
+            (do
+              (p/destroy-tree proc)
+              (future-cancel f)
+              {:content  [{:type :text :text (str "Command timed out after " timeout " seconds")}]
+               :is-error true})
+            (let [exit-code (:exit res)
+                  _ (deref f 1000 :timeout)
+                  combined @output-atom
+                  {:keys [content truncated]} (truncate-tail combined)]
+              (if (zero? exit-code)
+                {:content  [{:type :text :text content}]
+                 :details  {:exit-code exit-code :truncated truncated}
+                 :is-error false}
+                {:content  [{:type :text :text (str content "\n\nCommand exited with code " exit-code)}]
+                 :is-error true}))))
+        (catch Exception e
+          (log/error (str "Bash execution error: " (ex-message e)))
+          {:content [{:type :text :text (str "Error: " (ex-message e))}]
+           :is-error true})))))
 
 (def tool-definition
   {:name "bash"

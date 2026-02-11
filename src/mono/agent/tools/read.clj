@@ -1,5 +1,5 @@
 (ns mono.agent.tools.read
-  (:require [clojure.java.io :as io]
+  (:require [babashka.fs :as fs]
             [clojure.string :as str]))
 
 (def MAX-LINES 500)
@@ -18,10 +18,9 @@
        :truncated false})))
 
 (defn execute
-  [tool-id {:keys [path offset limit]}]
-  (let [file (io/file path)]
-    (if (and (.exists file) (.isFile file) (.canRead file))
-      (let [all-content (slurp file)
+  [tool-id {:keys [path offset limit]} & [options]]
+  (if (and (fs/regular-file? path) (fs/readable? path))
+      (let [all-content (slurp path)
             all-lines (str/split-lines all-content)
             start (if offset (max 0 (dec offset)) 0)
             end (if limit (min (+ start limit) (count all-lines)) (count all-lines))
@@ -33,7 +32,7 @@
                    :truncated truncated}
          :is-error false})
       {:content [{:type :text :text (str "Error: Cannot read file at " path)}]
-       :is-error true})))
+       :is-error true}))
 
 (def tool-definition
   {:name "read"
