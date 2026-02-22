@@ -43,6 +43,10 @@
 (defn- render-workspace-prompt []
   (str "\nCurrent working directory: " (System/getProperty "user.dir")))
 
+(defn- render-os-prompt []
+  (str "\nOS Name: " (System/getProperty "os.name")
+       "\nOS Version:" (System/getProperty "os.version")
+       "\nOS arch:" (System/getProperty "os.arch")))
 
 (def default-system-prompt
   "You are clj-mono, a helpful AI coding assistant powered by Clojure.
@@ -94,7 +98,7 @@ Answer the user's questions and help with their tasks.")
   "Execute one tool call. Returns a :tool-result message."
   [{:keys [id name arguments]} config tools]
   (if-let [tool (some #(when (= (:name %) name) %) tools)]
-    (let [args         (ensure-keyword-keys (or arguments {}))
+    (let [args (ensure-keyword-keys (or arguments {}))
           interception (bus/publish! {:type      :tool-execution-start
                                       :tool-id   id
                                       :tool-name name
@@ -102,11 +106,11 @@ Answer the user's questions and help with their tasks.")
                                       :config    config})]
       (if (:intercepted? interception)
         (let [res (:result interception)]
-          {:role       :tool-result
+          {:role         :tool-result
            :tool-call-id id
-           :tool-name   name
-           :content    (:content res)
-           :is-error    (:is-error res)})
+           :tool-name    name
+           :content      (:content res)
+           :is-error     (:is-error res)})
         (do
           (log/debug "Executing tool:" name "with arguments:" (pr-str args))
           (let [result (try
@@ -119,18 +123,18 @@ Answer the user's questions and help with their tasks.")
                            :tool-id   id
                            :tool-name name
                            :result    result})
-            {:role       :tool-result
+            {:role         :tool-result
              :tool-call-id id
-             :tool-name   name
-             :content    (:content result)
-             :is-error    (:is-error result)}))))
+             :tool-name    name
+             :content      (:content result)
+             :is-error     (:is-error result)}))))
     (do
       (log/error "Tool not found:" name)
-      {:role       :tool-result
+      {:role         :tool-result
        :tool-call-id id
-       :tool-name   name
-       :content    [{:type :text :text (str "Tool not found: " name)}]
-       :is-error    true})))
+       :tool-name    name
+       :content      [{:type :text :text (str "Tool not found: " name)}]
+       :is-error     true})))
 
 (defn- execute-tool-calls
   "Execute all tool calls from an assistant message.
@@ -284,11 +288,12 @@ Answer the user's questions and help with their tasks.")
         new-prompts (ensure-ids prompts parent-id)
         sys-prompt (str (or (:system-prompt context) default-system-prompt)
                         (render-skills-prompt (:skills context))
+                        (render-os-prompt)
                         (render-datetime-prompt)
                         (render-workspace-prompt))
         init-ctx (assoc context
                    :system-prompt sys-prompt
-                   :tools builtin-tools
+                   :tools (or (:tools context) builtin-tools)
                    :messages (into (vec existing) new-prompts))
         max-turns (or (:max-turns config) 50)]
 

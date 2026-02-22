@@ -1,18 +1,19 @@
 (ns mono.coding-agent.skills-test
+  "已迁移至 mono.agent.skills-test，此处保留测试转发兼容。"
   (:require [clojure.test :refer [deftest is testing]]
-            [mono.coding-agent.skills :as skills]
+            [mono.agent.skills :as skills]
             [clojure.java.io :as io]))
 
 (deftest front-matter-test
   (testing "Extract front matter"
     (let [content "---\nname: test\ndescription: desc\n---\nBody content"
-          result (#'skills/extract-front-matter content)]
+          result  (#'skills/extract-front-matter content)]
       (is (= "name: test\ndescription: desc" (:header result)))
       (is (= "Body content" (:body result)))))
 
   (testing "No front matter"
     (let [content "Just body"
-          result (#'skills/extract-front-matter content)]
+          result  (#'skills/extract-front-matter content)]
       (is (nil? (:header result)))
       (is (= "Just body" (:body result))))))
 

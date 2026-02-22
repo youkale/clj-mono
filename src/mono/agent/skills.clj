@@ -1,4 +1,4 @@
-(ns mono.coding-agent.skills
+(ns mono.agent.skills
   (:require [babashka.fs :as fs]
             [clojure.string :as str]
             [clojure.tools.logging :as log]))
@@ -29,7 +29,9 @@
       (assoc metadata "name" skill-name)
       (log/warn "Invalid skill name: " skill-name " - matches must be [a-z0-9-]+"))))
 
-(defn parse-skill-file [path]
+(defn parse-skill-file
+  "解析单个 skill markdown 文件，返回 skill map 或 nil。"
+  [path]
   (try
     (let [content      (slurp (str path))
           filename     (fs/file-name path)
@@ -51,7 +53,10 @@
          (filter fs/regular-file?))
     []))
 
-(defn load-skills []
+(defn load-skills
+  "从标准目录加载所有 skill 文件，返回 {skill-name skill-map} map。
+   扫描路径：~/.mono/agent/skills/ 和 .mono/skills/（当前目录）。"
+  []
   (let [user-home (System/getProperty "user.home")
         dirs [(str user-home "/.mono/agent/skills")
               ".mono/skills"]

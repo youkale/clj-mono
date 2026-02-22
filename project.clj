@@ -12,9 +12,12 @@
                  [org.jline/jline-reader "3.30.6"]
                  [listora/again "1.0.0"]
                  [babashka/process "0.6.25"]
-                 [babashka/fs "0.5.31"]]
+                 [babashka/fs "0.5.31"]
+                 [http-kit "2.7.0"]
+                 [ring/ring-core "1.12.2"]]
   :main ^:skip-aot mono.coding-agent.core
   :target-path "target/%s"
-  :aliases {"start" ["trampoline" "run"]}
+  :aliases {"start" ["trampoline" "run"]
+            "claw"  ["trampoline" "run" "-m" "mono.claw.core"]}
   :profiles {:uberjar {:aot :all
                        :jvm-opts ["-Dclojure.compiler.direct-linking=true"]}})
