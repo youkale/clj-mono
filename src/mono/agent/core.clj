@@ -31,11 +31,14 @@
                                       "  <name>" skill-name "</name>\n"
                                       "  <description>" (:description skill) "</description>\n"
                                       "</skill>")))]
-      (str "\n\nAvailable Skills:\n"
+      (str "\nBefore replying: scan <available_skills> <description> entries.
+      - If exactly one skill clearly applies: read its SKILL.md at <location> with `read`, then follow it.
+      - If multiple could apply: choose the most specific one, then read/follow it.
+      - If none clearly apply: do not read any SKILL.md.
+      Constraints: never read more than one skill up front; only read after selecting.\n"
            "<available_skills>\n"
            skills-xml
-           "\n</available_skills>\n"
-           "Users can invoke skills using /skill:name [args]. If you think a skill would be useful, you can suggest the user to run it."))))
+           "\n</available_skills>"))))
 
 (defn- render-datetime-prompt []
   (str "\nCurrent date and time: " (Date.)))
