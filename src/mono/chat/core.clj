@@ -29,10 +29,18 @@
     (when (and (= tool-name "plan") @state/plan-approval-fn)
       (@state/plan-approval-fn arguments))))
 
+(defn- question-interceptor [event]
+  (let [{:keys [tool-name arguments]} event]
+    (when (and (= tool-name "question") @state/question-handler-fn)
+      (@state/question-handler-fn arguments))))
+
 (defn- init-interceptors! []
   (when-not @state/plan-interceptor-registered?
     (bus/subscribe! :tool-execution-start plan-interceptor {:priority 0 :id "plan-interceptor"})
-    (reset! state/plan-interceptor-registered? true)))
+    (reset! state/plan-interceptor-registered? true))
+  (when-not @state/question-interceptor-registered?
+    (bus/subscribe! :tool-execution-start question-interceptor {:priority 0 :id "question-interceptor"})
+    (reset! state/question-interceptor-registered? true)))
 
 ;; --- 设置与会话管理 ---
 
@@ -85,14 +93,16 @@
          tier          (if tier-config
                          (router/select-tier session user-message)
                          :default)
-         model         (if (and tier-config
-                                (not= tier :default)
-                                (get tier-config tier))
-                         (get tier-config tier)
-                         session-model)
-         _             (reset! state/plan-approval-fn
-                               (fn [args] (interact/handle-plan-approval! args session)))
-         _             (perm-ext/init! (interact/make-permission-checker @state/settings session))]
+          model         (if (and tier-config
+                                 (not= tier :default)
+                                 (get tier-config tier))
+                          (get tier-config tier)
+                          session-model)
+          _             (reset! state/plan-approval-fn
+                                (fn [args] (interact/handle-plan-approval! args session)))
+          _             (reset! state/question-handler-fn
+                                (fn [args] (interact/handle-question-tool! args session)))
+          _             (perm-ext/init! (interact/make-permission-checker @state/settings session))]
      {:model        model
       :active-tier  tier
       :tier-config  tier-config

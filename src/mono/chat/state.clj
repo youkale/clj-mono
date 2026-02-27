@@ -12,5 +12,7 @@
 (defonce abort-signal  (atom false))
 (defonce text-buffer   (atom ""))
 (defonce plan-approval-fn (atom nil))
+(defonce question-handler-fn (atom nil))
 
 (defonce plan-interceptor-registered? (atom false))
+(defonce question-interceptor-registered? (atom false))

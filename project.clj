@@ -1,5 +1,6 @@
 (defproject clj-mono "0.1.0-SNAPSHOT"
   :description "Clojure rewrite of pi-mono"
+  :url "https://github.com/youkale/clj-mono"
   :dependencies [[org.clojure/clojure "1.12.4"]
                  [org.clojure/tools.logging "1.3.1"]
                  [ch.qos.logback/logback-classic "1.5.28"]
@@ -13,8 +14,10 @@
                  [listora/again "1.0.0"]
                  [babashka/process "0.6.25"]
                  [babashka/fs "0.5.31"]
+                 [org.jsoup/jsoup "1.22.1"]
                  [http-kit "2.7.0"]
-                 [ring/ring-core "1.12.2"]]
+                 [ring/ring-core "1.12.2"]
+                 [selmer "1.12.61"]]
   :main ^:skip-aot mono.chat.core
   :target-path "target/%s"
   :aliases {"start" ["trampoline" "run"]

@@ -28,7 +28,9 @@
    "ls"        (fn [args] (if-let [path (:path args)] (str "Ls(" (normalize-path path) ")") "Ls"))
    "find"      (fn [args] (if-let [path (:path args)] (str "Find(" (normalize-path path) ")") "Find"))
    "plan"      (constantly "Plan")
+   "question"  (constantly "Question")
    "todo"      (constantly "Todo")
+   "webfetch"  (fn [args] (if-let [url (:url args)] (str "Webfetch(" url ")") "Webfetch"))
    "follow-up" (constantly "Follow-up")})
 
 (defn format-tool-label [tool-name args]

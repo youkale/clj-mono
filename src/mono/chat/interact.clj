@@ -1,5 +1,6 @@
 (ns mono.chat.interact
-  (:require [clojure.string :as str]
+  (:require [cheshire.core :as json]
+            [clojure.string :as str]
             [clojure.tools.logging :as log]
             [mono.agent.storage :as storage]
             [mono.agent.tasks :as tasks]
@@ -118,6 +119,86 @@
 
       :else
       :deny)))
+
+(def ^:private custom-option-label "Type your own answer")
+
+(defn- parse-selection-input [input option-count multiple?]
+  (let [max-choice (inc option-count)
+        normalized (str/trim (or input ""))
+        tokens (if (str/blank? normalized)
+                 ["1"]
+                 (remove str/blank? (str/split normalized #"[\s,]+")))]
+    (cond
+      (and (not multiple?) (> (count tokens) 1))
+      {:error "Please choose exactly one option."}
+
+      :else
+      (let [parsed (mapv #(try
+                            (Integer/parseInt %)
+                            (catch Exception _ nil))
+                         tokens)]
+        (cond
+          (some nil? parsed)
+          {:error "Please enter numeric option indexes."}
+
+          (some #(or (< % 1) (> % max-choice)) parsed)
+          {:error (str "Option index must be between 1 and " max-choice ".")}
+
+          :else
+          {:indexes (vec (distinct parsed))})))))
+
+(defn- read-custom-answer [reader session]
+  (let [answer (str/trim (or (read-user-input reader session "Type your own answer: ") ""))]
+    (if (str/blank? answer)
+      nil
+      answer)))
+
+(defn- ask-single-question! [reader session {:keys [header question options multiple]}]
+  (ui-utils/print-separator (or header "Question") :yellow)
+  (println question)
+  (doseq [[idx {:keys [label description]}] (map-indexed vector options)]
+    (printf "  %d. %s - %s\n" (inc idx) label description))
+  (printf "  %d. %s\n" (inc (count options)) custom-option-label)
+  (let [prompt (if multiple
+                 "Select options (comma-separated, Enter defaults to 1): "
+                 "Select option (Enter defaults to 1): ")]
+    (loop []
+      (let [input (read-user-input reader session prompt)
+            parsed (parse-selection-input input (count options) multiple)]
+        (if-let [err (:error parsed)]
+          (do
+            (println (ui-utils/grey err))
+            (recur))
+          (let [custom-idx (inc (count options))
+                picks (:indexes parsed)
+                custom-picked? (some #(= % custom-idx) picks)
+                custom-answer (when custom-picked? (read-custom-answer reader session))]
+            (if (and custom-picked? (nil? custom-answer))
+              (do
+                (println (ui-utils/grey "Custom answer cannot be empty."))
+                (recur))
+              (let [labels (reduce (fn [acc idx]
+                                     (if (= idx custom-idx)
+                                       (conj acc custom-answer)
+                                       (conj acc (get-in options [(dec idx) :label]))))
+                                   []
+                                   picks)]
+                {:header header
+                 :question question
+                 :answers labels}))))))))
+
+(defn handle-question-tool! [args session]
+  (let [questions (:questions args)
+        reader @term/line-reader]
+    (if (seq questions)
+      (let [answers (mapv #(ask-single-question! reader session %) questions)
+            payload {:answers answers}]
+        {:intercepted? true
+         :result {:content [{:type :text :text (json/generate-string payload)}]
+                  :is-error false}})
+      {:intercepted? true
+       :result {:content [{:type :text :text "question tool requires a non-empty questions array."}]
+                :is-error true}})))
 
 (defn make-permission-checker [settings session]
   (fn [tool-name args]

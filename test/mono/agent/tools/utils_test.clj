@@ -39,10 +39,16 @@
     (is (= "Grep(defn)" (utils/format-tool-label "grep" {:pattern "defn"})))
     (is (= "Grep" (utils/format-tool-label "grep" {}))))
 
-  (testing "plan / todo / follow-up — 常量标签"
+  (testing "plan / question / todo / follow-up — 常量标签"
     (is (= "Plan" (utils/format-tool-label "plan" {})))
+    (is (= "Question" (utils/format-tool-label "question" {})))
     (is (= "Todo" (utils/format-tool-label "todo" {})))
     (is (= "Follow-up" (utils/format-tool-label "follow-up" {}))))
+
+  (testing "webfetch — 使用 url 参数"
+    (is (= "Webfetch(https://example.com)"
+           (utils/format-tool-label "webfetch" {:url "https://example.com"})))
+    (is (= "Webfetch" (utils/format-tool-label "webfetch" {}))))
 
   (testing "未知工具 — 首字母大写"
     (is (= "Custom" (utils/format-tool-label "custom" {}))))

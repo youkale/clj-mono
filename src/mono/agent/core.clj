@@ -1,6 +1,5 @@
 (ns mono.agent.core
-  (:require [clojure.string :as str]
-            [clojure.tools.logging :as log]
+  (:require [clojure.tools.logging :as log]
             [mono.agent.context :as agent-ctx]
             [mono.agent.event-bus :as bus]
             [mono.agent.tools.bash :as bash]
@@ -12,49 +11,56 @@
             [mono.agent.tools.grep :as grep]
             [mono.agent.tools.ls :as ls]
             [mono.agent.tools.plan :as plan]
+            [mono.agent.tools.question :as question]
             [mono.agent.tools.read :as read]
             [mono.agent.tools.todo :as todo]
             [mono.agent.tools.utils :as tool-utils]
+            [mono.agent.tools.webfetch :as webfetch]
             [mono.agent.tools.write :as write]
             [mono.ai.api-registry :as ai-registry]
             [mono.ai.env-api-keys :as api-keys]
             [mono.ai.models :as models]
             [mono.ai.protocols :as protocols]
-            [mono.ai.router :as router])
+            [mono.ai.router :as router]
+            [selmer.parser :as selmer])
   (:import (java.util Date)))
 
-(defn- render-skills-prompt [skills]
-  (when (seq skills)
-    (let [skills-xml (str/join "\n"
-                               (for [[skill-name skill] skills]
-                                 (str "<skill>\n"
-                                      "  <name>" skill-name "</name>\n"
-                                      "  <description>" (:description skill) "</description>\n"
-                                      "</skill>")))]
-      (str "\nBefore replying: scan <available_skills> <description> entries.
-      - If exactly one skill clearly applies: read its SKILL.md at <location> with `read`, then follow it.
-      - If multiple could apply: choose the most specific one, then read/follow it.
-      - If none clearly apply: do not read any SKILL.md.
-      Constraints: never read more than one skill up front; only read after selecting.\n"
-           "<available_skills>\n"
-           skills-xml
-           "\n</available_skills>"))))
-
-(defn- render-datetime-prompt []
-  (str "\nCurrent date and time: " (Date.)))
-
-(defn- render-workspace-prompt []
-  (str "\nCurrent working directory: " (System/getProperty "user.dir")))
-
-(defn- render-os-prompt []
-  (str "\nOS Name: " (System/getProperty "os.name")
-       "\nOS Version:" (System/getProperty "os.version")
-       "\nOS arch:" (System/getProperty "os.arch")))
-
-(def default-system-prompt
+(def ^:private system-prompt-template
   "You are clj-mono, a helpful AI coding assistant powered by Clojure.
 You can use tools to interact with the file system and run commands.
-Answer the user's questions and help with their tasks.")
+Answer the user's questions and help with their tasks.
+{% if skills %}
+Before replying: scan <available_skills> <description> entries.
+    - If exactly one skill clearly applies: read its SKILL.md at <location> with `read`, then follow it.
+    - If multiple could apply: choose the most specific one, then read/follow it.
+    - If none clearly apply: do not read any SKILL.md.
+Constraints: never read more than one skill up front; only read after selecting.
+Available Skills:
+<available_skills>
+{% for skill in skills %}<skill>
+  <name>{{skill.name}}</name>
+  <description>{{skill.description}}</description>
+</skill>
+{% endfor %}</available_skills>
+{% endif %}
+OS Name: {{os-name}}
+OS Version: {{os-version}}
+OS arch: {{os-arch}}
+Current date and time: {{current-datetime}}
+Current working directory: {{current-working-directory}}")
+
+
+(defn- render-system-prompt [context]
+  (selmer/render (or (:system-prompt context) system-prompt-template)
+                 {:skills                    (mapv (fn [[skill-name skill]]
+                                                     {:name        skill-name
+                                                      :description (:description skill)})
+                                                   (:skills context))
+                  :os-name                   (System/getProperty "os.name")
+                  :os-version                (System/getProperty "os.version")
+                  :os-arch                   (System/getProperty "os.arch")
+                  :current-datetime          (Date.)
+                  :current-working-directory (System/getProperty "user.dir")}))
 
 (def builtin-tools
   [read/tool-definition
@@ -67,7 +73,9 @@ Answer the user's questions and help with their tasks.")
    edit/tool-definition
    edit-diff/tool-definition
    plan/tool-definition
+   question/tool-definition
    todo/tool-definition
+   webfetch/tool-definition
    follow-up/tool-definition])
 
 (defn- ensure-ids [messages & [parent-id]]
@@ -289,11 +297,7 @@ Answer the user's questions and help with their tasks.")
   (let [existing (:messages context [])
         parent-id (:id (last existing))
         new-prompts (ensure-ids prompts parent-id)
-        sys-prompt (str (or (:system-prompt context) default-system-prompt)
-                        (render-skills-prompt (:skills context))
-                        (render-os-prompt)
-                        (render-datetime-prompt)
-                        (render-workspace-prompt))
+        sys-prompt (render-system-prompt context)
         init-ctx (assoc context
                    :system-prompt sys-prompt
                    :tools (or (:tools context) builtin-tools)
