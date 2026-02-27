@@ -1,8 +1,8 @@
 (ns mono.app
-  (:require [mono.coding-agent.core :as coding-agent])
+  (:require [mono.chat.core :as chat])
   (:gen-class))
 
 (defn -main
   "Main entry point for the application, delegating to the coding agent."
   [& args]
-  (apply coding-agent/-main args))
+  (apply chat/-main args))

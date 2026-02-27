@@ -15,7 +15,7 @@
                  [babashka/fs "0.5.31"]
                  [http-kit "2.7.0"]
                  [ring/ring-core "1.12.2"]]
-  :main ^:skip-aot mono.coding-agent.core
+  :main ^:skip-aot mono.chat.core
   :target-path "target/%s"
   :aliases {"start" ["trampoline" "run"]
             "claw"  ["trampoline" "run" "-m" "mono.claw.core"]}

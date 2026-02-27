@@ -1,6 +1,6 @@
-(ns mono.coding-agent.slash-commands-test
+(ns mono.chat.slash-commands-test
   (:require [clojure.test :refer [deftest is testing]]
-            [mono.coding-agent.slash-commands :as sc]
+            [mono.chat.slash-commands :as sc]
             [mono.agent.tasks :as tasks]
             [clojure.string :as str]))
 

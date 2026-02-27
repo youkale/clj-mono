@@ -1,4 +1,4 @@
-(ns mono.coding-agent.slash-commands
+(ns mono.chat.slash-commands
   (:require [clojure.string :as str]
             [clojure.tools.logging :as log]
             [mono.agent.context :as agent-ctx]

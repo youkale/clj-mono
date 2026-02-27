@@ -1,6 +1,6 @@
-(ns mono.coding-agent.permission-test
+(ns mono.chat.permission-test
   (:require [clojure.test :refer [deftest is testing]]
-            [mono.coding-agent.interact :as interact]
+            [mono.chat.interact :as interact]
             [mono.agent.storage :as storage]
             [mono.tui.terminal :as term]))
 

@@ -1,6 +1,6 @@
-(ns mono.coding-agent.cli-test
+(ns mono.chat.cli-test
   (:require [clojure.test :refer [deftest is testing]]
-            [mono.coding-agent.cli :as cli]))
+            [mono.chat.cli :as cli]))
 
 (deftest parse-args-test
   (testing "Help flag"

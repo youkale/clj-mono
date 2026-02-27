@@ -1,6 +1,6 @@
-(ns mono.coding-agent.ui-renderer
-  (:require [mono.coding-agent.state :as state]
-            [mono.coding-agent.ui-utils :as ui-utils]
+(ns mono.chat.ui-renderer
+  (:require [mono.chat.state :as state]
+            [mono.chat.ui-utils :as ui-utils]
             [mono.tui.color :as color]
             [mono.tui.components :as comps]
             [mono.tui.core :as tui]))

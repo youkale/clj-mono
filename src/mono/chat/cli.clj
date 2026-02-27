@@ -1,4 +1,4 @@
-(ns mono.coding-agent.cli
+(ns mono.chat.cli
   (:require [babashka.cli :as cli]
             [clojure.string :as str]
             [mono.config :as config]))

@@ -1,4 +1,4 @@
-(ns mono.coding-agent.ui-utils
+(ns mono.chat.ui-utils
   (:require [clojure.string :as str]
             [mono.tui.color :as color]
             [mono.tui.terminal :as term]))

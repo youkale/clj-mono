@@ -1,4 +1,4 @@
-(ns mono.coding-agent.permission
+(ns mono.chat.permission
   (:require [clojure.tools.logging :as log]
             [mono.agent.event-bus :as bus]))
 

@@ -1,4 +1,4 @@
-(ns mono.coding-agent.skills-test
+(ns mono.chat.skills-test
   "已迁移至 mono.agent.skills-test，此处保留测试转发兼容。"
   (:require [clojure.test :refer [deftest is testing]]
             [mono.agent.skills :as skills]

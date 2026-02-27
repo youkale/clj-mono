@@ -1,4 +1,4 @@
-(ns mono.coding-agent.orchestrator
+(ns mono.chat.orchestrator
   (:require [clojure.string :as str]
             [mono.agent.context :as agent-ctx]
             [mono.agent.core :as agent]
@@ -7,9 +7,9 @@
             [mono.agent.tools.utils :as tool-utils]
             [mono.ai.models :as models]
             [mono.ai.router :as router]
-            [mono.coding-agent.state :as state]
-            [mono.coding-agent.ui-renderer :as ui-renderer]
-            [mono.coding-agent.ui-utils :as ui-utils]
+            [mono.chat.state :as state]
+            [mono.chat.ui-renderer :as ui-renderer]
+            [mono.chat.ui-utils :as ui-utils]
             [mono.tui.color :as color]
             [mono.tui.markdown :as md]
             [mono.tui.terminal :as term]))

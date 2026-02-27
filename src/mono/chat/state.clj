@@ -1,4 +1,4 @@
-(ns mono.coding-agent.state)
+(ns mono.chat.state)
 
 ;; --- 全局状态 ---
 

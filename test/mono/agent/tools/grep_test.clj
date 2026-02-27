@@ -5,7 +5,7 @@
 
 (deftest grep-execute-test
   (testing "Grep simple pattern"
-    (let [result (grep/execute "gr1" {:pattern "defn load-settings!" :path "src/mono/coding_agent/core.clj"})]
+    (let [result (grep/execute "gr1" {:pattern "defn load-settings!" :path "src/mono/chat/core.clj"})]
       (is (not (:is-error result)))
       (is (clojure.string/includes? (:text (first (:content result))) "defn load-settings!"))))
 

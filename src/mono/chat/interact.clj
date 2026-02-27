@@ -1,12 +1,12 @@
-(ns mono.coding-agent.interact
+(ns mono.chat.interact
   (:require [clojure.string :as str]
             [clojure.tools.logging :as log]
             [mono.agent.storage :as storage]
             [mono.agent.tasks :as tasks]
-            [mono.coding-agent.orchestrator :as orchestrator]
-            [mono.coding-agent.state :as state]
-            [mono.coding-agent.ui-renderer :as ui-renderer]
-            [mono.coding-agent.ui-utils :as ui-utils]
+            [mono.chat.orchestrator :as orchestrator]
+            [mono.chat.state :as state]
+            [mono.chat.ui-renderer :as ui-renderer]
+            [mono.chat.ui-utils :as ui-utils]
             [mono.tui.autocomplete :as ac]
             [mono.tui.color :as color]
             [mono.tui.terminal :as term])
