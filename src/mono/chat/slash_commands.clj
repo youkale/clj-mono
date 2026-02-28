@@ -1,10 +1,48 @@
 (ns mono.chat.slash-commands
-  (:require [clojure.string :as str]
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]
             [clojure.tools.logging :as log]
             [mono.agent.context :as agent-ctx]
             [mono.agent.tasks :as tasks]
             [mono.ai.router :as router]
             [mono.tui.color :as color]))
+
+(def ^:private max-inline-file-chars 20000)
+
+(defn- inline-file-reference [raw-path]
+  (let [cwd  (System/getProperty "user.dir")
+        file (if (.isAbsolute (io/file raw-path))
+               (io/file raw-path)
+               (io/file cwd raw-path))]
+    (cond
+      (not (.exists file))
+      (do
+        (println (str (color/get-ansi :yellow) "[warn] file not found: " raw-path color/RESET))
+        (str "@" raw-path))
+
+      (not (.isFile file))
+      (do
+        (println (str (color/get-ansi :yellow) "[warn] not a file: " raw-path color/RESET))
+        (str "@" raw-path))
+
+      :else
+      (try
+        (let [content (slurp file)
+              trimmed (if (> (count content) max-inline-file-chars)
+                        (str (subs content 0 max-inline-file-chars)
+                             "\n\n...[truncated]")
+                        content)]
+          (str "<file path=\"" (.getPath file) "\">\n"
+               trimmed
+               "\n</file>"))
+        (catch Exception e
+          (log/warn e "Failed to inline file reference" raw-path)
+          (str "@" raw-path))))))
+
+(defn- expand-file-references [input]
+  (str/replace input #"(^|\s)@([^\s]+)"
+               (fn [[_ prefix raw-path]]
+                 (str prefix (inline-file-reference raw-path)))))
 
 (defn- format-skill-xml [skill args]
   (str "<skill name=\"" (:name skill) "\">\n"
@@ -172,16 +210,20 @@
   (handle-command session input))
 
 (defn process-user-input [session input]
-  (let [skills-map (:skills session)]
-    (cond
-      (str/starts-with? input "!")
-      {:input (subs input 1) :action :shell}
+  (let [skills-map (:skills session)
+        result     (cond
+                     (str/starts-with? input "!")
+                     {:input (subs input 1) :action :shell}
 
-      (str/starts-with? input "/")
-      (let [processed (handle-skill-command skills-map input)]
-        (if (= processed input)
-          (handle-built-in-commands session input)
-          {:input processed}))
+                     (str/starts-with? input "/")
+                     (let [processed (handle-skill-command skills-map input)]
+                       (if (= processed input)
+                         (handle-built-in-commands session input)
+                         {:input processed}))
 
-      :else
-      {:input input})))
+                     :else
+                     {:input input})]
+    (if (and (string? (:input result))
+             (not= :shell (:action result)))
+      (update result :input expand-file-references)
+      result)))

@@ -1,18 +1,18 @@
 (ns mono.agent.core-test
   (:require [clojure.test :refer [deftest is testing use-fixtures]]
             [mono.agent.core :as core]
-            [mono.agent.event-bus :as bus]))
+            [mono.agent.events :as events]))
 
-(use-fixtures :each (fn [f] (bus/clear-subscriptions!) (f) (bus/clear-subscriptions!)))
+(use-fixtures :each (fn [f] (events/clear!) (f) (events/clear!)))
 
 ;; ---------------------------------------------------------------------------
 ;; 私有工具函数
 ;; ---------------------------------------------------------------------------
 
-(deftest render-skills-prompt-test
-  (testing "Rendering skills prompt"
-    (let [skills {"test" {:description "test skill desc"}}
-          prompt (#'core/render-skills-prompt skills)]
+(deftest render-system-prompt-test
+  (testing "Rendering system prompt with skills"
+    (let [context {:skills {"test" {:description "test skill desc"}}}
+          prompt (#'core/render-system-prompt context)]
       (is (clojure.string/includes? prompt "Available Skills"))
       (is (clojure.string/includes? prompt "test skill desc")))))
 
@@ -60,7 +60,7 @@
                          :execute (fn [& _] (reset! execute-called true)
                                     {:content [{:type :text :text "should not run"}]})}]]
       ;; 注册 Guard 拦截
-      (bus/subscribe! :tool-execution-start
+      (events/on! :tool-execution-start
                       (fn [_] {:intercepted? true
                                :result {:content [{:type :text :text "intercepted"}]
                                         :is-error true}})
@@ -74,7 +74,7 @@
         (is (= "intercepted" (:text (first (:content result))))))))
 
   (testing "无 Guard 订阅时工具正常执行（clear 后）"
-    (bus/clear-subscriptions!)
+    (events/clear!)
     (let [custom-tools [{:name "test-tool"
                          :execute (fn [_id _args _opts]
                                     {:content [{:type :text :text "ok"}]
@@ -88,10 +88,10 @@
 
 
   (testing "工具执行时发布 :tool-execution-start 和 :tool-execution-end 事件"
-    (bus/clear-subscriptions!)
+    (events/clear!)
     (let [events (atom [])]
-      (bus/subscribe! :tool-execution-start (fn [e] (swap! events conj (:type e))) {:priority 5})
-      (bus/subscribe! :tool-execution-end   (fn [e] (swap! events conj (:type e))) {:priority 5})
+      (events/on! :tool-execution-start (fn [e] (swap! events conj (:type e))) {:priority 5})
+      (events/on! :tool-execution-end   (fn [e] (swap! events conj (:type e))) {:priority 5})
       (let [custom-tools [{:name "test-tool"
                            :execute (fn [& _] {:content [] :is-error false})}]]
         (#'core/execute-single-tool {:id "tc1" :name "test-tool" :arguments {}} nil custom-tools)
@@ -147,8 +147,8 @@
 
   (testing "agent-start / agent-end 事件被发布"
     (let [events (atom [])]
-      (bus/subscribe! :agent-start (fn [e] (swap! events conj (:type e))) {:priority 5})
-      (bus/subscribe! :agent-end   (fn [e] (swap! events conj (:type e))) {:priority 5})
+      (events/on! :agent-start (fn [e] (swap! events conj (:type e))) {:priority 5})
+      (events/on! :agent-end   (fn [e] (swap! events conj (:type e))) {:priority 5})
       (with-redefs [core/stream-assistant-response
                     (fn [_ _] {:role :assistant
                                :content [{:type :text :text "done"}]
@@ -160,8 +160,8 @@
 
   (testing "turn-start / turn-end 事件被发布"
     (let [events (atom [])]
-      (bus/subscribe! :turn-start (fn [_] (swap! events conj :turn-start)) {:priority 5})
-      (bus/subscribe! :turn-end   (fn [_] (swap! events conj :turn-end))   {:priority 5})
+      (events/on! :turn-start (fn [_] (swap! events conj :turn-start)) {:priority 5})
+      (events/on! :turn-end   (fn [_] (swap! events conj :turn-end))   {:priority 5})
       (with-redefs [core/stream-assistant-response
                     (fn [_ _] {:role :assistant
                                :content [{:type :text :text "ok"}]

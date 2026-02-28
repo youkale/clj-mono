@@ -60,9 +60,14 @@
   ([reader session] (read-user-input reader session (get-prompt session)))
   ([reader session prompt]
    (try
-     (term/bind-ctrl-o! reader #(toggle-view-mode! reader))
-     (let [completer    (ac/make-completer (fn [line word] (get-suggestions session line word)))
-           old-completer (.getCompleter reader)]
+      (term/bind-ctrl-o! reader #(toggle-view-mode! reader))
+      (term/bind-esc! reader #(do
+                               (reset! state/abort-signal true)
+                               (println (ui-utils/grey "[interrupt] ESC pressed"))
+                               (flush)
+                               (term/redraw-prompt! reader)))
+      (let [completer    (ac/make-completer (fn [line word] (get-suggestions session line word)))
+            old-completer (.getCompleter reader)]
        (.setCompleter reader completer)
        (let [line (.readLine reader prompt)]
          (.setCompleter reader old-completer)

@@ -105,6 +105,7 @@
    :height (get-terminal-height)})
 
 (defonce ctrl-o-bound (atom false))
+(defonce esc-bound (atom false))
 
 (defn bind-ctrl-o!
   [^LineReader reader f]
@@ -121,6 +122,22 @@
         (if keymap
           (.bind ^KeyMap keymap (Reference. widget-name) (KeyMap/ctrl \o))
           (log/warn "Could not find KeyMap to bind Ctrl+O - detailed mode toggle via Ctrl+O will be disabled."))))))
+
+(defn bind-esc!
+  [^LineReader reader f]
+  (when (compare-and-set! esc-bound false true)
+    (let [widget-name "mono-interrupt"]
+      (.put (.getWidgets reader)
+            widget-name
+            (reify Widget
+              (apply [_]
+                (f)
+                true)))
+      (let [keymap (or (.getKeyMap reader)
+                       (.get (.getKeyMaps reader) LineReader/MAIN))]
+        (if keymap
+          (.bind ^KeyMap keymap (Reference. widget-name) "\u001b")
+          (log/warn "Could not find KeyMap to bind ESC - interrupt via ESC will be disabled."))))))
 
 (defn redraw-prompt! [^LineReader reader]
   (try

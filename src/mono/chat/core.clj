@@ -1,6 +1,6 @@
 (ns mono.chat.core
   (:require [clojure.string :as str]
-            [mono.agent.event-bus :as bus]
+            [mono.agent.events :as events]
             [mono.agent.extensions.file-backup :as backup-ext]
             [mono.chat.permission :as perm-ext]
             [mono.agent.storage :as storage]
@@ -36,10 +36,10 @@
 
 (defn- init-interceptors! []
   (when-not @state/plan-interceptor-registered?
-    (bus/subscribe! :tool-execution-start plan-interceptor {:priority 0 :id "plan-interceptor"})
+    (events/on! :tool-execution-start plan-interceptor {:priority 0 :id "plan-interceptor"})
     (reset! state/plan-interceptor-registered? true))
   (when-not @state/question-interceptor-registered?
-    (bus/subscribe! :tool-execution-start question-interceptor {:priority 0 :id "question-interceptor"})
+    (events/on! :tool-execution-start question-interceptor {:priority 0 :id "question-interceptor"})
     (reset! state/question-interceptor-registered? true)))
 
 ;; --- 设置与会话管理 ---

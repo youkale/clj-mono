@@ -1,6 +1,6 @@
 (ns mono.chat.permission
   (:require [clojure.tools.logging :as log]
-            [mono.agent.event-bus :as bus]))
+             [mono.agent.events :as events]))
 
 (defonce ^:private permission-checker (atom nil))
 (defonce ^:private registered? (atom false))
@@ -19,6 +19,6 @@
 (defn init! [checker-fn]
   (reset! permission-checker checker-fn)
   (when-not @registered?
-    (bus/subscribe! :tool-execution-start interceptor {:priority 0 :id "permission-guard"})
+    (events/on! :tool-execution-start interceptor {:priority 0 :id "permission-guard"})
     (reset! registered? true))
   (log/info "Permission extension initialized"))

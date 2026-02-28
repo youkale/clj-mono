@@ -1,15 +1,15 @@
 (ns mono.agent.extensions-test
   (:require [clojure.test :refer [deftest is testing use-fixtures]]
-            [mono.agent.event-bus :as bus]))
+            [mono.agent.events :as events]))
 
-(use-fixtures :each (fn [f] (bus/clear-subscriptions!) (f) (bus/clear-subscriptions!)))
+(use-fixtures :each (fn [f] (events/clear!) (f) (events/clear!)))
 
 (deftest clear-extensions-test
-  (testing "clear-extensions! 等同于 clear-subscriptions!"
+  (testing "clear-extensions! 等同于 clear!"
     (let [calls (atom 0)]
-      (bus/subscribe! :tool-execution-start (fn [_] (swap! calls inc)) {:priority 5})
-      (bus/subscribe! :agent-end            (fn [_] (swap! calls inc)) {:priority 5})
-      (bus/clear-subscriptions!)
-      (bus/publish! {:type :tool-execution-start :tool-name "bash" :arguments {}})
-      (bus/publish! {:type :agent-end})
+      (events/on! :tool-execution-start (fn [_] (swap! calls inc)) {:priority 5})
+      (events/on! :agent-end            (fn [_] (swap! calls inc)) {:priority 5})
+      (events/clear!)
+      (events/publish! {:type :tool-execution-start :tool-name "bash" :arguments {}})
+      (events/publish! {:type :agent-end})
       (is (= 0 @calls)))))

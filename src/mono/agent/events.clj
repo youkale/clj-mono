@@ -1,4 +1,4 @@
-(ns mono.agent.event-bus
+(ns mono.agent.events
   (:require [clojure.tools.logging :as log]))
 
 ;; 可拦截事件类型（支持 Guard 短路）
@@ -7,44 +7,43 @@
 ;; listeners: {event-type [{:id :fn :priority}]}
 (defonce ^:private listeners (atom {}))
 
-(defn subscribe!
+(defn on!
   "订阅事件。
    - event-type: 事件关键字
    - handler-fn: 事件处理函数，接受 event map
    - opts: {:priority number :id string}
      priority 默认 5；< 5 为 Guard 级（拦截优先），>= 5 为通知级
-   返回 [event-type listener-id]，可直接传给 unsubscribe!。"
+   返回 [event-type listener-id]，可直接传给 off!。"
   ([event-type handler-fn]
-   (subscribe! event-type handler-fn {}))
+   (on! event-type handler-fn {}))
   ([event-type handler-fn opts]
    (let [id       (or (:id opts) (str (random-uuid)))
          priority (or (:priority opts) 5)
          entry    {:id id :fn handler-fn :priority priority}]
      (swap! listeners update event-type
             (fn [lst]
-              ;; 相同 id 已存在时替换（幂等注册）
               (->> (conj (vec (remove #(= (:id %) id) (or lst []))) entry)
                    (sort-by :priority)
                    vec)))
      [event-type id])))
 
-(defn unsubscribe!
-  "取消订阅。接受 subscribe! 返回的 [event-type listener-id] 对，
+(defn off!
+  "取消订阅。接受 on! 返回的 [event-type listener-id] 对，
    或分别传入 event-type 和 listener-id。"
   ([subscription]
    (let [[event-type listener-id] subscription]
-     (unsubscribe! event-type listener-id)))
+     (off! event-type listener-id)))
   ([event-type listener-id]
    (swap! listeners update event-type
           (fn [lst] (vec (remove #(= (:id %) listener-id) lst))))))
 
-(defn clear-subscriptions!
+(defn clear!
   "清空所有订阅。"
   []
   (reset! listeners {}))
 
 (defn publish!
-  "发布事件到 event-bus。
+  "发布事件到 events。
    - 普通事件：全量执行所有监听器，返回 nil
    - 可拦截事件（interceptable-events）：
      1. 先执行 priority < 5 的 Guard 监听器（短路：任一返回 {:intercepted? true} 则停止）

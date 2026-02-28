@@ -2,7 +2,7 @@
   (:require [clojure.string :as str]
             [mono.agent.context :as agent-ctx]
             [mono.agent.core :as agent]
-            [mono.agent.event-bus :as bus]
+            [mono.agent.events :as events]
             [mono.agent.storage :as storage]
             [mono.agent.tools.utils :as tool-utils]
             [mono.ai.models :as models]
@@ -224,32 +224,32 @@
 (defonce ^:private subscription-ids (atom []))
 
 (defn unregister-ui-handlers!
-  "从 event-bus 注销所有 UI 事件处理器。"
+  "从 events 注销所有 UI 事件处理器。"
   []
   (doseq [sub @subscription-ids]
-    (bus/unsubscribe! sub))
+    (events/off! sub))
   (reset! subscription-ids []))
 
 (defn register-ui-handlers!
-  "向 event-bus 注册所有 UI 事件处理器，model 通过闭包捕获。
+  "向 events 注册所有 UI 事件处理器，model 通过闭包捕获。
    返回值存入 subscription-ids，供 unregister-ui-handlers! 使用。"
   [model]
   (unregister-ui-handlers!)
   (reset! subscription-ids
-          [(bus/subscribe! :agent-start   handle-agent-start    {:priority 5})
-           (bus/subscribe! :turn-start    handle-turn-start     {:priority 5})
-           (bus/subscribe! :api-request   handle-api-request    {:priority 5})
-           (bus/subscribe! :api-response  handle-api-response   {:priority 5})
-           (bus/subscribe! :view-mode     handle-view-mode      {:priority 5})
-           (bus/subscribe! :api-reset     handle-api-reset      {:priority 5})
-           (bus/subscribe! :text-delta    handle-text-delta     {:priority 5})
-           (bus/subscribe! :tool-output   handle-tool-output    {:priority 5})
-           (bus/subscribe! :tool-execution-start handle-tool-execution-start {:priority 5})
-           (bus/subscribe! :tool-execution-end   handle-tool-execution-end   {:priority 5})
-           (bus/subscribe! :error         handle-error          {:priority 5})
-           (bus/subscribe! :agent-aborted handle-agent-aborted  {:priority 5})
-           (bus/subscribe! :turn-end      handle-turn-end       {:priority 5})
-           (bus/subscribe! :agent-end     (partial handle-agent-end model) {:priority 5})]))
+          [(events/on! :agent-start   handle-agent-start    {:priority 5})
+           (events/on! :turn-start    handle-turn-start     {:priority 5})
+           (events/on! :api-request   handle-api-request    {:priority 5})
+           (events/on! :api-response  handle-api-response   {:priority 5})
+           (events/on! :view-mode     handle-view-mode      {:priority 5})
+           (events/on! :api-reset     handle-api-reset      {:priority 5})
+           (events/on! :text-delta    handle-text-delta     {:priority 5})
+           (events/on! :tool-output   handle-tool-output    {:priority 5})
+           (events/on! :tool-execution-start handle-tool-execution-start {:priority 5})
+           (events/on! :tool-execution-end   handle-tool-execution-end   {:priority 5})
+           (events/on! :error         handle-error          {:priority 5})
+           (events/on! :agent-aborted handle-agent-aborted  {:priority 5})
+           (events/on! :turn-end      handle-turn-end       {:priority 5})
+           (events/on! :agent-end     (partial handle-agent-end model) {:priority 5})]))
 
 (defn run-turn-with-ui
   "注册 UI handlers，执行 agent turn，完成后注销 UI handlers。"

@@ -1,7 +1,7 @@
 (ns mono.agent.core
   (:require [clojure.tools.logging :as log]
             [mono.agent.context :as agent-ctx]
-            [mono.agent.event-bus :as bus]
+            [mono.agent.events :as events]
             [mono.agent.tools.bash :as bash]
             [mono.agent.tools.edit :as edit]
             [mono.agent.tools.edit-diff :as edit-diff]
@@ -43,6 +43,8 @@ Available Skills:
 </skill>
 {% endfor %}</available_skills>
 {% endif %}
+
+Environmental Information:
 OS Name: {{os-name}}
 OS Version: {{os-version}}
 OS arch: {{os-arch}}
@@ -110,7 +112,7 @@ Current working directory: {{current-working-directory}}")
   [{:keys [id name arguments]} config tools]
   (if-let [tool (some #(when (= (:name %) name) %) tools)]
     (let [args (ensure-keyword-keys (or arguments {}))
-          interception (bus/publish! {:type      :tool-execution-start
+          interception (events/publish! {:type      :tool-execution-start
                                       :tool-id   id
                                       :tool-name name
                                       :arguments args
@@ -125,12 +127,12 @@ Current working directory: {{current-working-directory}}")
         (do
           (log/debug "Executing tool:" name "with arguments:" (pr-str args))
           (let [result (try
-                         ((:execute tool) id args {:on-event #(bus/publish! %)})
+                         ((:execute tool) id args {:on-event #(events/publish! %)})
                          (catch Exception e
                            (log/error e "Tool execution exception" {:tool name :arguments args})
                            {:content  [{:type :text :text (str "Error executing tool: " (or (ex-message e) (str (type e))))}]
                             :is-error true}))]
-            (bus/publish! {:type      :tool-execution-end
+            (events/publish! {:type      :tool-execution-end
                            :tool-id   id
                            :tool-name name
                            :result    result})
@@ -175,7 +177,7 @@ Current working directory: {{current-working-directory}}")
         llm-tools (when (seq tools) (mapv tool-utils/tool-definition->llm tools))
         res-promise (promise)
         options {:on-event (fn [e]
-                             (bus/publish! e)
+                             (events/publish! e)
                              (cond
                                (= (:type e) :done) (deliver res-promise (:message e))
                                (= (:type e) :error) (deliver res-promise
@@ -188,7 +190,7 @@ Current working directory: {{current-working-directory}}")
                     :tools         llm-tools}]
     (if-not provider
       (do (log/error "No provider found for" provider-id)
-          (bus/publish! {:type :error :error {:message (str "No provider found for: " provider-id)}})
+          (events/publish! {:type :error :error {:message (str "No provider found for: " provider-id)}})
           {:role :assistant :content [{:type :text :text (str "Error: No provider found for: " provider-id
                                                               ". Check your API key configuration.")}]})
       (try
@@ -199,12 +201,12 @@ Current working directory: {{current-working-directory}}")
           (if (= result :timeout)
             (do (log/error "Timed out waiting for AI provider response"
                            {:provider provider-id :model (:id model)})
-                (bus/publish! {:type :error :error {:message "AI provider response timed out after 60s"}})
+                (events/publish! {:type :error :error {:message "AI provider response timed out after 60s"}})
                 {:role :assistant :content [{:type :text :text "Error: AI provider response timed out after 60s. Check logs for details."}]})
             result))
         (catch Exception e
           (log/error e "Error calling provider stream-simple")
-          (bus/publish! {:type :error :error {:message (ex-message e)}})
+          (events/publish! {:type :error :error {:message (ex-message e)}})
           {:role :assistant :content [{:type :text :text (str "Error calling AI provider: " (ex-message e))}]})))))
 
 (defn- make-summarizer
@@ -238,7 +240,7 @@ Current working directory: {{current-working-directory}}")
 (defn- pre-turn-phase [{:keys [ctx config turn] :as state}]
   (let [messages' (inject-steering (:messages ctx) (:get-steering config) turn)
         steering-added (subvec messages' (count (:messages ctx)))]
-    (bus/publish! {:type :turn-start :turn turn})
+    (events/publish! {:type :turn-start :turn turn})
     (log/debug "Starting turn" turn)
     (-> state
         (assoc :ctx (assoc ctx :messages messages'))
@@ -272,7 +274,7 @@ Current working directory: {{current-working-directory}}")
         (assoc :tool-results tool-results))))
 
 (defn- post-turn-phase [{:keys [ctx turn assistant-msg tool-results turn-usage] :as state}]
-  (bus/publish! {:type         :turn-end
+  (events/publish! {:type         :turn-end
                  :message      assistant-msg
                  :tool-results tool-results
                  :usage        turn-usage})
@@ -304,7 +306,7 @@ Current working directory: {{current-working-directory}}")
                    :messages (into (vec existing) new-prompts))
         max-turns (or (:max-turns config) 50)]
 
-    (bus/publish! {:type :agent-start})
+    (events/publish! {:type :agent-start})
 
     (loop [state {:ctx         init-ctx
                   :new-msgs    (vec new-prompts)
@@ -316,18 +318,18 @@ Current working directory: {{current-working-directory}}")
       (cond
         (aborted? config)
         (do (log/info "Agent loop aborted")
-            (bus/publish! {:type :agent-aborted})
+            (events/publish! {:type :agent-aborted})
             {:messages (:new-msgs state) :usage (:total-usage state) :aborted true})
 
         (= (:status state) :done)
-        (do (bus/publish! {:type        :agent-end
+        (do (events/publish! {:type        :agent-end
                            :messages    (:new-msgs state)
                            :total-usage (:total-usage state)})
             {:messages (:new-msgs state) :usage (:total-usage state)})
 
         (>= (:turn state) max-turns)
         (do (log/warn "Agent loop reached max-turns limit:" max-turns)
-            (bus/publish! {:type :agent-max-turns :turn (:turn state)})
+            (events/publish! {:type :agent-max-turns :turn (:turn state)})
             {:messages (:new-msgs state) :usage (:total-usage state) :max-turns-reached true})
 
         :else
@@ -336,7 +338,7 @@ Current working directory: {{current-working-directory}}")
                                (update :turn inc))
                            (catch Exception e
                              (log/error e "Unhandled exception in agent loop turn" (:turn state))
-                             (bus/publish! {:type :error :error {:message (ex-message e)}})
+                             (events/publish! {:type :error :error {:message (ex-message e)}})
                              (assoc state :status :error :error e)))]
           (if (= (:status next-state) :error)
             {:messages (:new-msgs next-state)

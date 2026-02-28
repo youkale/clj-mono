@@ -1,7 +1,7 @@
 (ns mono.agent.extensions.file-backup
   (:require [babashka.fs :as fs]
             [clojure.tools.logging :as log]
-            [mono.agent.event-bus :as bus]))
+             [mono.agent.events :as events]))
 
 (defn- backup-file! [path]
   (when (fs/exists? path)
@@ -16,7 +16,7 @@
       (backup-file! path))))
 
 (defn init! []
-  (bus/subscribe! :tool-execution-start
+  (events/on! :tool-execution-start
                   on-tool-call-handler
                   {:priority 10 :id "file-backup"})
   (log/info "File Backup extension initialized"))

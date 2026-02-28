@@ -20,10 +20,12 @@
 src/mono/
 ├── agent/           # 核心逻辑：工具调用、原子上下文管理、Event-Bus
 │   ├── extensions/  # 插件生态：权限验证 (Permission)、备份 (File Backup)
-│   └── tools/       # 原子工具库 (Bash, Edit, Read, etc.)
+│   └── tools/       # 原子工具库 (Bash, Edit, Read, Glob, Grep, etc.)
 ├── ai/              # AI 抽象层：协议定义、多 Provider 实现、Token 计数
-├── coding_agent/    # 编排层：CLI 入口、Orchestrator、交互逻辑
+├── chat/            # 编排层：CLI 入口、Orchestrator、交互逻辑、UI渲染
+├── claw/            # 低级 Agent 原语：无 UI 的纯逻辑 Agent
 ├── tui/             # UI 渲染：Markdown 模块、Autocomplete、终端输出
+├── app.clj          # 应用入口
 └── config.clj       # 全局配置管理
 ```
 

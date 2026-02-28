@@ -1,10 +1,10 @@
 (ns mono.claw.agent
   "封装 mono.agent.core/agent-loop，为 IM turn 提供简洁接口。
-   订阅 event-bus 事件记录日志，提取最终文本响应。"
+   订阅 events 事件记录日志，提取最终文本响应。"
   (:require [clojure.string :as str]
             [clojure.tools.logging :as log]
             [mono.agent.core :as agent]
-            [mono.agent.event-bus :as bus]
+            [mono.agent.events :as events]
             [mono.ai.env-api-keys :as api-keys]
             [mono.agent.skills :as skills]
             [mono.claw.system-prompt :as sys-prompt]))
@@ -12,26 +12,26 @@
 ;; --- 事件日志订阅 ---
 
 (defn- make-event-log-handlers
-  "创建一组 event-bus 日志 handler，仅做日志记录（priority 10 = 通知级）。
-   返回 subscription pairs vector，可传给 bus/unsubscribe! 批量注销。"
+  "创建一组 events 日志 handler，仅做日志记录（priority 10 = 通知级）。
+   返回 subscription pairs vector，可传给 events/off! 批量注销。"
   []
   (let [prefix "claw-agent"]
-    [(bus/subscribe! :agent-start
+    [(events/on! :agent-start
                      #(log/debug "claw agent-loop started")
                      {:priority 10 :id (str prefix "-start")})
-     (bus/subscribe! :agent-done
+      (events/on! :agent-done
                      #(log/info "claw agent-loop done, turns:" (get-in % [:state :turn]))
                      {:priority 10 :id (str prefix "-done")})
-     (bus/subscribe! :tool-execution-start
+      (events/on! :tool-execution-start
                      #(log/debug "claw tool start:" (:tool-name %))
                      {:priority 10 :id (str prefix "-tool-start")})
-     (bus/subscribe! :tool-execution-end
+      (events/on! :tool-execution-end
                      #(log/debug "claw tool end:" (:tool-name %))
                      {:priority 10 :id (str prefix "-tool-end")})]))
 
 (defn- unregister-handlers! [subscriptions]
   (doseq [sub subscriptions]
-    (bus/unsubscribe! sub)))
+    (events/off! sub)))
 
 ;; --- 响应文本提取 ---
 
